@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { authApi } from "../api/endpoints";
+import { useGoogleClientId } from "../lib/googleClientId";
 
 // One <script> load per locale for the lifetime of the tab -- Google reads
 // `hl` off the query string once, at load time, so a locale switch needs a
@@ -31,23 +31,7 @@ function loadGoogleScript(hl: string): Promise<void> {
 export function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
   const { i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [clientId, setClientId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    authApi
-      .googleConfig()
-      .then((config) => {
-        if (!cancelled && config.client_id) setClientId(config.client_id);
-      })
-      .catch(() => {
-        // Google sign-in is an optional enhancement -- if the config
-        // lookup fails, just don't offer the button.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const clientId = useGoogleClientId();
 
   useEffect(() => {
     if (!clientId) return;

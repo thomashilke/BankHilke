@@ -41,6 +41,8 @@ export const usersApi = {
     api.post<{ detail: string }>("/users/change-password/", payload).then((r) => r.data),
   resetChildPassword: (childId: number, payload: { new_password: string }) =>
     api.post<{ detail: string }>(`/users/${childId}/reset-password/`, payload).then((r) => r.data),
+  linkGoogle: (credential: string) => api.post<User>("/users/link-google/", { credential }).then((r) => r.data),
+  unlinkGoogle: () => api.post<User>("/users/unlink-google/").then((r) => r.data),
   deleteAccount: (userId: number) => api.delete<void>(`/users/${userId}/`).then(() => undefined),
 };
 

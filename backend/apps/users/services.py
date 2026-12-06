@@ -14,6 +14,12 @@ class InvalidGoogleTokenError(Exception):
     sign-in isn't configured on this server."""
 
 
+class GoogleLinkError(Exception):
+    """Raised when linking/unlinking a Google identity on an existing
+    account is refused (already linked, identity owned by another user,
+    or unlinking would leave no way to sign in)."""
+
+
 class GoogleAuthService:
     """Resolves a Google Identity Services credential (an ID token) to a
     User, creating a new parent account the first time a given Google
@@ -25,7 +31,24 @@ class GoogleAuthService:
     email can change. A first-time `sub` whose Google-verified email
     matches an existing (non-Google) account links that account instead of
     creating a duplicate.
+
+    `link`/`unlink` let a signed-in user attach a Google identity to their
+    existing account (or detach it again, unless Google is their only way
+    to sign in).
     """
+
+    @staticmethod
+    def verify(credential):
+        """Returns the verified ID-token claims; raises InvalidGoogleTokenError."""
+        if not settings.GOOGLE_OAUTH_CLIENT_ID:
+            raise InvalidGoogleTokenError("Google sign-in is not configured on this server.")
+
+        try:
+            return google_id_token.verify_oauth2_token(
+                credential, google_requests.Request(), settings.GOOGLE_OAUTH_CLIENT_ID,
+            )
+        except ValueError as exc:
+            raise InvalidGoogleTokenError("Could not verify Google credential.") from exc
 
     @staticmethod
     def authenticate(credential):
@@ -33,15 +56,7 @@ class GoogleAuthService:
         creating one if this is the first time this Google identity has
         signed in. Raises InvalidGoogleTokenError if the credential doesn't
         verify or Google sign-in isn't configured."""
-        if not settings.GOOGLE_OAUTH_CLIENT_ID:
-            raise InvalidGoogleTokenError("Google sign-in is not configured on this server.")
-
-        try:
-            claims = google_id_token.verify_oauth2_token(
-                credential, google_requests.Request(), settings.GOOGLE_OAUTH_CLIENT_ID,
-            )
-        except ValueError as exc:
-            raise InvalidGoogleTokenError("Could not verify Google credential.") from exc
+        claims = GoogleAuthService.verify(credential)
 
         sub = claims["sub"]
 
@@ -59,6 +74,38 @@ class GoogleAuthService:
                 return existing
 
         return GoogleAuthService._create_parent(sub=sub, email=email, claims=claims)
+
+    @staticmethod
+    def link(user, credential):
+        """Attaches the Google identity behind `credential` to `user`, so
+        "Continue with Google" signs into this account. The account's
+        email/names are left untouched: accounts are keyed by `sub`."""
+        if user.google_sub is not None:
+            raise GoogleLinkError("This account is already linked to a Google account.")
+        claims = GoogleAuthService.verify(credential)
+        sub = claims["sub"]
+        if User.objects.filter(google_sub=sub).exclude(id=user.id).exists():
+            raise GoogleLinkError("This Google account is already linked to another user.")
+        user.google_sub = sub
+        try:
+            with db_transaction.atomic():
+                user.save(update_fields=["google_sub"])
+        except IntegrityError as exc:  # lost a race on the unique google_sub
+            user.google_sub = None
+            raise GoogleLinkError("This Google account is already linked to another user.") from exc
+        return user
+
+    @staticmethod
+    def unlink(user):
+        """Detaches `user`'s Google identity; refused when the account has
+        no usable password, since that would leave no way to sign in."""
+        if user.google_sub is None:
+            raise GoogleLinkError("This account is not linked to a Google account.")
+        if not user.has_usable_password():
+            raise GoogleLinkError("This account signs in with Google only and cannot be unlinked.")
+        user.google_sub = None
+        user.save(update_fields=["google_sub"])
+        return user
 
     @staticmethod
     def _create_parent(*, sub, email, claims):

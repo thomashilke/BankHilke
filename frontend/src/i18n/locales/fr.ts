@@ -237,6 +237,14 @@ const fr: Translation = {
     yes: "Oui",
     no: "Non",
     empty: "Aucun utilisateur trouv\u00e9.",
+    actionsCol: "Actions",
+    deleteButton: "Supprimer",
+    deleting: "Suppression\u2026",
+    deleteParentConfirm:
+      "Supprimer d\u00e9finitivement le compte de {{name}}\u00a0? Cette action est irr\u00e9versible. Tout enfant dont {{name}} est le seul tuteur sera aussi supprim\u00e9, avec tout son historique.",
+    deleteChildConfirm:
+      "Supprimer d\u00e9finitivement le compte de {{name}}\u00a0? Cette action est irr\u00e9versible et tout son historique de transactions sera supprim\u00e9.",
+    deleteError: "Impossible de supprimer ce compte. Veuillez r\u00e9essayer.",
   },
   settings: {
     backLink: "\u2190 Retour au tableau de bord",
@@ -266,6 +274,18 @@ const fr: Translation = {
     removeGuardianConfirm:
       "Vous retirer en tant que tuteur de {{name}}\u00a0? Vous ne pourrez plus g\u00e9rer ni consulter son compte.",
     removeGuardianError: "Impossible de vous retirer en tant que tuteur. Veuillez r\u00e9essayer.",
+    googleTitle: "Connexion Google",
+    googleSubtitle: "Liez votre compte Google pour pouvoir aussi vous connecter avec Google.",
+    googleLinkedStatus: "Votre compte est li\u00e9 \u00e0 Google. Vous pouvez vous connecter avec Google.",
+    googleOnlyNote: "Vous vous connectez uniquement avec Google\u00a0; ce lien ne peut donc pas \u00eatre supprim\u00e9.",
+    googleLinkSuccess: "Compte Google li\u00e9.",
+    googleLinkError: "Impossible de lier votre compte Google. Veuillez r\u00e9essayer.",
+    googleUnlinkButton: "D\u00e9lier Google",
+    googleUnlinking: "Suppression\u2026",
+    googleUnlinkConfirm:
+      "D\u00e9lier votre compte Google\u00a0? Vous aurez besoin de votre mot de passe pour vous connecter.",
+    googleUnlinkSuccess: "Compte Google d\u00e9li\u00e9.",
+    googleUnlinkError: "Impossible de d\u00e9lier votre compte Google. Veuillez r\u00e9essayer.",
   },
 };
 

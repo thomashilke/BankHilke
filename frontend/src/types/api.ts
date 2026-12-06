@@ -18,6 +18,7 @@ export interface User {
   is_staff: boolean;
   language: Language;
   has_usable_password: boolean;
+  google_linked: boolean;
 }
 
 export interface Guardianship {

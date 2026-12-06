@@ -237,6 +237,14 @@ const en = {
     yes: "Yes",
     no: "No",
     empty: "No users found.",
+    actionsCol: "Actions",
+    deleteButton: "Delete",
+    deleting: "Deleting\u2026",
+    deleteParentConfirm:
+      "Permanently delete {{name}}'s account? This cannot be undone. Any child whose only guardian is {{name}} will be deleted too, with their entire history.",
+    deleteChildConfirm:
+      "Permanently delete {{name}}'s account? This cannot be undone, and their entire transaction history will be deleted too.",
+    deleteError: "Could not delete this account. Please try again.",
   },
   settings: {
     backLink: "\u2190 Back to dashboard",
@@ -266,6 +274,17 @@ const en = {
     removeGuardianConfirm:
       "Remove yourself as {{name}}'s guardian? You will no longer be able to manage or view their account.",
     removeGuardianError: "Could not remove you as guardian. Please try again.",
+    googleTitle: "Google sign-in",
+    googleSubtitle: "Link your Google account to also sign in with Google.",
+    googleLinkedStatus: "Your account is linked to Google. You can sign in with Google.",
+    googleOnlyNote: "You sign in with Google only, so the link can't be removed.",
+    googleLinkSuccess: "Google account linked.",
+    googleLinkError: "Could not link your Google account. Please try again.",
+    googleUnlinkButton: "Unlink Google",
+    googleUnlinking: "Unlinking\u2026",
+    googleUnlinkConfirm: "Unlink your Google account? You will need your password to sign in.",
+    googleUnlinkSuccess: "Google account unlinked.",
+    googleUnlinkError: "Could not unlink your Google account. Please try again.",
   },
 };
 

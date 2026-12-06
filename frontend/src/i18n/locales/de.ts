@@ -237,6 +237,14 @@ const de: Translation = {
     yes: "Ja",
     no: "Nein",
     empty: "Keine Benutzer gefunden.",
+    actionsCol: "Aktionen",
+    deleteButton: "L\u00f6schen",
+    deleting: "Wird gel\u00f6scht\u2026",
+    deleteParentConfirm:
+      "Das Konto von {{name}} endg\u00fcltig l\u00f6schen? Dies kann nicht r\u00fcckg\u00e4ngig gemacht werden. Jedes Kind, dessen einziger Erziehungsberechtigter {{name}} ist, wird samt Verlauf ebenfalls gel\u00f6scht.",
+    deleteChildConfirm:
+      "Das Konto von {{name}} endg\u00fcltig l\u00f6schen? Dies kann nicht r\u00fcckg\u00e4ngig gemacht werden, und der gesamte Transaktionsverlauf wird ebenfalls gel\u00f6scht.",
+    deleteError: "Dieses Konto konnte nicht gel\u00f6scht werden. Bitte versuchen Sie es erneut.",
   },
   settings: {
     backLink: "\u2190 Zur\u00fcck zum Dashboard",
@@ -266,6 +274,18 @@ const de: Translation = {
     removeGuardianConfirm:
       "Sich als Vormund von {{name}} entfernen? Sie k\u00f6nnen das Konto danach nicht mehr verwalten oder einsehen.",
     removeGuardianError: "Sie konnten nicht als Vormund entfernt werden. Bitte versuchen Sie es erneut.",
+    googleTitle: "Google-Anmeldung",
+    googleSubtitle: "Verkn\u00fcpfen Sie Ihr Google-Konto, um sich auch mit Google anzumelden.",
+    googleLinkedStatus: "Ihr Konto ist mit Google verkn\u00fcpft. Sie k\u00f6nnen sich mit Google anmelden.",
+    googleOnlyNote: "Sie melden sich nur mit Google an, daher kann die Verkn\u00fcpfung nicht entfernt werden.",
+    googleLinkSuccess: "Google-Konto verkn\u00fcpft.",
+    googleLinkError: "Ihr Google-Konto konnte nicht verkn\u00fcpft werden. Bitte versuchen Sie es erneut.",
+    googleUnlinkButton: "Google-Verkn\u00fcpfung entfernen",
+    googleUnlinking: "Wird entfernt\u2026",
+    googleUnlinkConfirm: "Google-Verkn\u00fcpfung entfernen? Sie ben\u00f6tigen dann Ihr Passwort zur Anmeldung.",
+    googleUnlinkSuccess: "Google-Verkn\u00fcpfung entfernt.",
+    googleUnlinkError:
+      "Die Google-Verkn\u00fcpfung konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
   },
 };
 

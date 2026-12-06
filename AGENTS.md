@@ -222,14 +222,24 @@ has no config driving it).
 - `POST /users/` — register. `role=parent` is open (`AllowAny`); `role=child`
   requires an authenticated parent, who becomes the child's first guardian.
 - `GET/PATCH /users/{id}/` — self, or (for a parent) a child they guard;
-  includes read-only `has_usable_password` (false for Google-only accounts).
+  includes read-only `has_usable_password` (false for Google-only accounts)
+  and `google_linked` (whether `google_sub` is set; the sub itself is never
+  exposed).
+- `POST /users/link-google/` — any authenticated user (child included)
+  links their own account to a Google identity (`{credential}`), so
+  "Continue with Google" signs into it; 400 if already linked or the
+  identity belongs to another user (see `GoogleAuthService.link`).
+- `POST /users/unlink-google/` — removes the caller's Google link; 400 for
+  Google-only accounts (no usable password) or when not linked.
 - `POST /users/{id}/reset-password/` — any guardian (creator or
   co-guardian) sets a new password for a child they guard, no current
   password required (see `CanResetChildPassword`); 403 on a parent's own
   id or for a child caller, 404 for an unguarded child.
 - `DELETE /users/{id}/` — the only account-destroying operation the API
   exposes (see `CanDeleteAccount`): a parent may delete their own account,
-  or a child's account they created; a child can never delete any account.
+  or a child's account they created; an admin parent (`is_staff`) may
+  delete any account (backs the admin User directory); a child can never
+  delete any account.
   Cascades onto everything the account owns, and if the deleted user is a
   parent, any child left with no remaining guardian is deleted too (see
   `AccountDeletionService`).
@@ -264,7 +274,7 @@ has no config driving it).
 ## Testing & QA
 
 Django's built-in test runner (`python manage.py test`) — no pytest, no CI
-configured. 119 tests across the four apps:
+configured. 135 tests across the four apps:
 
 - `apps/transactions/tests.py` — `LedgerService` double-entry correctness
   (offsetting debit/credit, balance = allowances + interest + deposits −
@@ -285,9 +295,13 @@ configured. 119 tests across the four apps:
   (any guardian, no current password; never on a parent's own account or
   by a child), Google sign-in (new-account creation, repeat
   sign-in reuses the account, verified-email linking to an existing
-  account, unique username generation), guardianship linking, and
+  account, unique username generation), linking/unlinking Google on an
+  existing account (any role; sign-in then reaches the linked account;
+  refused when the identity is taken, already linked, or the account is
+  Google-only), guardianship linking, and
   account-deletion permission boundaries (a parent may delete their own
-  account or a child's account only if they created it; a child can never
+  account or a child's account only if they created it; an admin may
+  delete any account without widening retrieve; a child can never
   delete any account; a non-creating guardian can only unlink themselves),
   and the cascade onto a sole-guardian child while a co-guardian's own
   link/data survives.

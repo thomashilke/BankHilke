@@ -8,6 +8,8 @@ export interface AuthState {
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   updateLanguage: (language: Language) => Promise<void>;
+  linkGoogle: (credential: string) => Promise<void>;
+  unlinkGoogle: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthState | null>(null);

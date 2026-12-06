@@ -97,9 +97,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const linkGoogle = useCallback(
+    async (credential: string) => {
+      try {
+        setUser(await usersApi.linkGoogle(credential));
+      } catch (error) {
+        throw new Error(apiErrorMessage(error, t("settings.googleLinkError")));
+      }
+    },
+    [t],
+  );
+
+  const unlinkGoogle = useCallback(async () => {
+    try {
+      setUser(await usersApi.unlinkGoogle());
+    } catch (error) {
+      throw new Error(apiErrorMessage(error, t("settings.googleUnlinkError")));
+    }
+  }, [t]);
+
   const value = useMemo(
-    () => ({ user, status, login, loginWithGoogle, logout, updateLanguage }),
-    [user, status, login, loginWithGoogle, logout, updateLanguage],
+    () => ({ user, status, login, loginWithGoogle, logout, updateLanguage, linkGoogle, unlinkGoogle }),
+    [user, status, login, loginWithGoogle, logout, updateLanguage, linkGoogle, unlinkGoogle],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

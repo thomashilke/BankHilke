@@ -13,6 +13,7 @@ class UserSerializer(serializers.ModelSerializer):
         help_text="Display currency for this user's account -- for presentation only, no conversion is performed.",
     )
     has_usable_password = serializers.SerializerMethodField()
+    google_linked = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -29,6 +30,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_staff",
             "language",
             "has_usable_password",
+            "google_linked",
         ]
         read_only_fields = ["id", "is_staff"]
 
@@ -38,6 +40,11 @@ class UserSerializer(serializers.ModelSerializer):
         frontend uses this to hide the "change password" control, since
         there's no password to change."""
         return obj.has_usable_password()
+
+    def get_google_linked(self, obj):
+        """Whether this account can sign in with Google (google_sub set) --
+        the raw sub is never exposed."""
+        return obj.google_sub is not None
 
     def create(self, validated_data):
         currency = validated_data.pop("currency", Account.Currency.USD)

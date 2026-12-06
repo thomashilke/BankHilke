@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import Account
 from apps.allowances.models import AllowanceRule
@@ -684,6 +685,127 @@ class GoogleLoginTests(APITestCase):
         self.assertTrue(new_user.username.startswith("newparent"))
 
 
+@override_settings(GOOGLE_OAUTH_CLIENT_ID="test-client-id.apps.googleusercontent.com")
+class GoogleLinkTests(APITestCase):
+    """`POST /users/link-google/` / `unlink-google/`: a signed-in local
+    account attaches (or detaches) a Google identity. Verification itself
+    is mocked, as in GoogleLoginTests."""
+
+    CLAIMS = {"sub": "google-sub-1", "email": "x@example.com", "email_verified": True}
+
+    def setUp(self):
+        self.parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_local_parent_can_link(self, verify):
+        verify.return_value = self.CLAIMS
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertIs(resp.data["google_linked"], True)
+        self.parent.refresh_from_db()
+        self.assertEqual(self.parent.google_sub, "google-sub-1")
+        self.assertTrue(self.parent.check_password("pw12345678"))
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_local_child_can_link(self, verify):
+        verify.return_value = self.CLAIMS
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        self.client.force_authenticate(user=child)
+        resp = self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        child.refresh_from_db()
+        self.assertEqual(child.google_sub, "google-sub-1")
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_google_login_after_linking_signs_into_the_linked_account(self, verify):
+        verify.return_value = self.CLAIMS
+        self.client.force_authenticate(user=self.parent)
+        self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.client.force_authenticate(user=None)
+        user_count = User.objects.count()
+
+        resp = self.client.post(reverse("google_login"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertEqual(User.objects.count(), user_count)
+        self.assertEqual(str(AccessToken(resp.data["access"])["user_id"]), str(self.parent.id))
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_sub_owned_by_another_user_is_rejected(self, verify):
+        verify.return_value = self.CLAIMS
+        User.objects.create_user(username="other", password="pw12345678", role=User.PARENT, google_sub="google-sub-1")
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.data["detail"], "This Google account is already linked to another user.")
+        self.parent.refresh_from_db()
+        self.assertIsNone(self.parent.google_sub)
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_already_linked_caller_is_rejected(self, verify):
+        verify.return_value = {**self.CLAIMS, "sub": "google-sub-2"}
+        self.parent.google_sub = "google-sub-1"
+        self.parent.save()
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.data["detail"], "This account is already linked to a Google account.")
+        self.parent.refresh_from_db()
+        self.assertEqual(self.parent.google_sub, "google-sub-1")
+
+    def test_missing_credential_is_rejected(self):
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-link-google"), {})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_invalid_credential_is_rejected(self, verify):
+        verify.side_effect = ValueError("bad signature")
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-link-google"), {"credential": "bogus"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.parent.refresh_from_db()
+        self.assertIsNone(self.parent.google_sub)
+
+    def test_anonymous_cannot_link(self):
+        resp = self.client.post(reverse("users-link-google"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_unlink_with_usable_password(self):
+        self.parent.google_sub = "google-sub-1"
+        self.parent.save()
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-unlink-google"))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertIs(resp.data["google_linked"], False)
+        self.parent.refresh_from_db()
+        self.assertIsNone(self.parent.google_sub)
+
+    def test_google_only_account_cannot_unlink(self):
+        self.parent.set_unusable_password()
+        self.parent.google_sub = "google-sub-1"
+        self.parent.save()
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-unlink-google"))
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.parent.refresh_from_db()
+        self.assertEqual(self.parent.google_sub, "google-sub-1")
+
+    def test_unlink_when_not_linked_is_rejected(self):
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.post(reverse("users-unlink-google"))
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_detail_exposes_google_linked_but_not_sub(self):
+        self.parent.google_sub = "google-sub-1"
+        self.parent.save()
+        self.client.force_authenticate(user=self.parent)
+        resp = self.client.get(reverse("users-detail", args=[self.parent.id]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIs(resp.data["google_linked"], True)
+        self.assertNotIn("google_sub", resp.data)
+
+
 class AccountDeletionTests(APITestCase):
     """`DELETE /users/{id}/` -- the only destructive operation this API
     exposes (see AccountDeletionService / CanDeleteAccount). A parent may
@@ -770,6 +892,53 @@ class AccountDeletionTests(APITestCase):
         resp = self.client.delete(reverse("users-detail", args=[other.id]))
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(User.objects.filter(id=other.id).exists())
+
+    def _admin(self):
+        return User.objects.create_user(username="admin", password="pw12345678", role=User.PARENT, is_staff=True)
+
+    def test_admin_can_delete_unrelated_parent_cascading_onto_sole_guardian_children(self):
+        admin = self._admin()
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        co_parent = User.objects.create_user(username="co-parent", password="pw12345678", role=User.PARENT)
+        orphan = User.objects.create_user(username="orphan", password="pw12345678", role=User.CHILD)
+        shared = User.objects.create_user(username="shared", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=orphan, is_creator=True)
+        Guardianship.objects.create(parent=parent, child=shared, is_creator=True)
+        Guardianship.objects.create(parent=co_parent, child=shared)
+
+        self.client.force_authenticate(user=admin)
+        resp = self.client.delete(reverse("users-detail", args=[parent.id]))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(User.objects.filter(id=parent.id).exists())
+        self.assertFalse(User.objects.filter(id=orphan.id).exists())
+        self.assertTrue(User.objects.filter(id=shared.id).exists())
+        self.assertTrue(User.objects.filter(id=co_parent.id).exists())
+
+    def test_admin_can_delete_unrelated_child(self):
+        admin = self._admin()
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        self.client.force_authenticate(user=admin)
+        resp = self.client.delete(reverse("users-detail", args=[child.id]))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(User.objects.filter(id=child.id).exists())
+
+    def test_admin_can_delete_another_admin(self):
+        admin = self._admin()
+        other_admin = User.objects.create_user(
+            username="admin2", password="pw12345678", role=User.PARENT, is_staff=True,
+        )
+        self.client.force_authenticate(user=admin)
+        resp = self.client.delete(reverse("users-detail", args=[other_admin.id]))
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(User.objects.filter(id=other_admin.id).exists())
+
+    def test_admin_destroy_scope_does_not_leak_into_retrieve(self):
+        admin = self._admin()
+        other = User.objects.create_user(username="other", password="pw12345678", role=User.PARENT)
+        self.client.force_authenticate(user=admin)
+        resp = self.client.get(reverse("users-detail", args=[other.id]))
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_creator_parent_can_delete_childs_account_directly(self):
         parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)

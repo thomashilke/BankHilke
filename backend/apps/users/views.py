@@ -11,7 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from api.permissions import IsAdminParent, IsParent
 from apps.users.models import Guardianship, User
 from apps.users.serializers import ChangePasswordSerializer, GuardianshipSerializer, ResetPasswordSerializer, UserSerializer
-from apps.users.services import AccountDeletionService, GoogleAuthService, InvalidGoogleTokenError
+from apps.users.services import AccountDeletionService, GoogleAuthService, GoogleLinkError, InvalidGoogleTokenError
 
 
 class IsSelfOrGuardianParent(permissions.BasePermission):
@@ -34,13 +34,16 @@ class CanDeleteAccount(permissions.BasePermission):
     a co-guardian who didn't create the account can only remove themselves
     from the guardianship (DELETE /guardianships/{id}/), never delete the
     child outright (see AccountDeletionService for what deleting a parent
-    cascades onto their guarded children)."""
+    cascades onto their guarded children).
+
+    An admin parent (`is_staff`) may delete any account, other admins
+    included -- this backs the admin User directory."""
 
     def has_object_permission(self, request, view, obj):
         user = request.user
         if user.role != User.PARENT:
             return False
-        if obj == user:
+        if obj == user or user.is_staff:
             return True
         return Guardianship.objects.filter(parent=user, child=obj, is_creator=True).exists()
 
@@ -89,6 +92,10 @@ class UserViewSet(ModelViewSet):
             # children, administrative rights or not -- the full
             # cross-guardianship directory lives only behind `all` below,
             # kept separate so it can't leak into the guardianship view.
+            if self.action == "destroy" and user.is_staff:
+                # Admin deletion from the user directory reaches every account;
+                # scoped to destroy so list/retrieve stay guardian-scoped.
+                return User.objects.all()
             child_ids = Guardianship.objects.filter(parent=user).values_list("child_id", flat=True)
             return User.objects.filter(Q(id=user.id) | Q(id__in=child_ids))
         return User.objects.filter(id=user.id)
@@ -109,6 +116,28 @@ class UserViewSet(ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"detail": "password updated"})
+
+    @action(detail=False, methods=["post"], url_path="link-google")
+    def link_google(self, request):
+        """Link the caller's existing account to a Google identity so
+        "Continue with Google" signs into it (see GoogleAuthService.link)."""
+        credential = request.data.get("credential")
+        if not credential:
+            raise ValidationError({"credential": ["This field is required."]})
+        try:
+            user = GoogleAuthService.link(request.user, credential)
+        except (InvalidGoogleTokenError, GoogleLinkError) as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(user).data)
+
+    @action(detail=False, methods=["post"], url_path="unlink-google")
+    def unlink_google(self, request):
+        """Remove the caller's Google link; refused for Google-only accounts."""
+        try:
+            user = GoogleAuthService.unlink(request.user)
+        except GoogleLinkError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(user).data)
 
     @action(detail=True, methods=["post"], url_path="reset-password")
     def reset_password(self, request, pk=None):

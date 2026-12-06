@@ -8,6 +8,7 @@ import type { Guardianship } from "../types/api";
 import { NavBar } from "../components/NavBar";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { ChangePasswordForm } from "../components/ChangePasswordForm";
+import { LinkGoogleAccountCard } from "../components/LinkGoogleAccountCard";
 import { AddChildForm } from "../components/parent/AddChildForm";
 import { Card, CardHeader, ErrorAlert, PrimaryButton, SecondaryButton } from "../components/ui";
 
@@ -164,6 +165,8 @@ export function SettingsPage() {
                 </div>
               </Card>
             ))}
+
+          <LinkGoogleAccountCard />
 
           {isParent && (
             <Card className="border-red-200">
