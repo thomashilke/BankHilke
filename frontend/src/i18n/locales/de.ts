@@ -81,6 +81,17 @@ const de: Translation = {
     footnote:
       "Eltern- und Kinderkonten teilen sich diese Anmeldeseite \u2014 der Zugriff richtet sich nach der Rolle.",
   },
+  resetPassword: {
+    heading: "Neues Passwort festlegen",
+    checking: "Link wird gepr\u00fcft\u2026",
+    forUser: "Legen Sie ein neues Passwort f\u00fcr {{name}} fest.",
+    invalidLink: "Dieser Link ist ung\u00fcltig oder abgelaufen. Bitten Sie einen Administrator um einen neuen.",
+    submit: "Passwort speichern",
+    submitting: "Wird gespeichert\u2026",
+    success: "Ihr Passwort wurde ge\u00e4ndert. Sie k\u00f6nnen sich jetzt anmelden.",
+    error: "Ihr Passwort konnte nicht zur\u00fcckgesetzt werden. Bitte versuchen Sie es erneut.",
+    goToLogin: "Zur Anmeldung",
+  },
   child: {
     welcome: "Willkommen zur\u00fcck, {{name}}",
     loadingAccount: "Ihr Konto wird geladen",
@@ -245,6 +256,20 @@ const de: Translation = {
     deleteChildConfirm:
       "Das Konto von {{name}} endg\u00fcltig l\u00f6schen? Dies kann nicht r\u00fcckg\u00e4ngig gemacht werden, und der gesamte Transaktionsverlauf wird ebenfalls gel\u00f6scht.",
     deleteError: "Dieses Konto konnte nicht gel\u00f6scht werden. Bitte versuchen Sie es erneut.",
+    lastActiveCol: "Zuletzt aktiv",
+    never: "Nie",
+    lastSignIn: "Letzte Anmeldung: {{date}}",
+    neverSignedIn: "Nie angemeldet",
+    resetLinkButton: "Reset-Link",
+    generatingLink: "Wird erstellt\u2026",
+    resetLinkError: "Der Reset-Link konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+    resetLinkTitle: "Passwort-Reset-Link f\u00fcr {{name}}",
+    resetLinkExpires:
+      "L\u00e4uft ab am {{date}}. Jeder mit diesem Link kann ein neues Passwort f\u00fcr dieses Konto festlegen \u2013 teilen Sie ihn nur mit {{name}}.",
+    copy: "Kopieren",
+    copied: "Kopiert",
+    copyFailed: "Automatisches Kopieren nicht m\u00f6glich. Markieren Sie den Link und kopieren Sie ihn manuell.",
+    close: "Schlie\u00dfen",
   },
   settings: {
     backLink: "\u2190 Zur\u00fcck zum Dashboard",

@@ -149,6 +149,15 @@ as self-registering with a username/password). To enable it:
 Left unset (the default), the frontend's login page simply omits the
 Google button — no broken control, no backend error.
 
+### Password-reset links
+
+Admin parents (`is_staff`) can click "Reset link" on any row of the User
+directory (`/admin/users`) to get a one-time URL to send by hand; it opens a
+public page where the account owner picks a new password. Links expire after
+`PASSWORD_RESET_TIMEOUT` seconds (optional env var, e.g. in `backend/.env`;
+default `86400` = 24 h), and
+also stop working once used or once the user signs in again.
+
 ### Before deploying anywhere but a trusted local/staging host
 
 `backend/.env` ships with dev-only values (a placeholder `SECRET_KEY`, a

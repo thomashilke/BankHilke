@@ -10,6 +10,7 @@ import type {
   Language,
   LinkGuardianInput,
   ManualTransactionInput,
+  PasswordResetLink,
   ReconciliationRow,
   TokenPair,
   Transaction,
@@ -21,6 +22,12 @@ export const authApi = {
     api.post<TokenPair>("/auth/login/", { username, password }).then((r) => r.data),
   googleConfig: () => api.get<{ client_id: string }>("/auth/google/").then((r) => r.data),
   google: (credential: string) => api.post<TokenPair>("/auth/google/", { credential }).then((r) => r.data),
+  checkPasswordReset: (uid: string, token: string) =>
+    api.get<{ username: string }>(`/auth/password-reset/${uid}/${token}/`).then((r) => r.data),
+  confirmPasswordReset: (uid: string, token: string, newPassword: string) =>
+    api
+      .post<{ detail: string }>(`/auth/password-reset/${uid}/${token}/`, { new_password: newPassword })
+      .then((r) => r.data),
 };
 
 export const usersApi = {
@@ -44,6 +51,8 @@ export const usersApi = {
   linkGoogle: (credential: string) => api.post<User>("/users/link-google/", { credential }).then((r) => r.data),
   unlinkGoogle: () => api.post<User>("/users/unlink-google/").then((r) => r.data),
   deleteAccount: (userId: number) => api.delete<void>(`/users/${userId}/`).then(() => undefined),
+  issueResetLink: (userId: number) =>
+    api.post<PasswordResetLink>(`/users/${userId}/reset-link/`).then((r) => r.data),
 };
 
 export const guardianshipsApi = {

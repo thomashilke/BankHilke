@@ -147,12 +147,16 @@ AUTH_USER_MODEL = "users.User"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.users.authentication.ActivityTrackingJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
 }
+
+# Stamp User.last_login on every username/password sign-in
+# (TokenObtainPairView); GoogleLoginView does the same explicitly.
+SIMPLE_JWT = {"UPDATE_LAST_LOGIN": True}
 
 # OAuth client id from Google Cloud Console (APIs & Services -> Credentials)
 # for "Sign in with Google" -- see apps.users.services.GoogleAuthService and
@@ -161,6 +165,10 @@ REST_FRAMEWORK = {
 # feature: the frontend's config lookup returns an empty client_id and
 # hides the Google button rather than rendering a broken one.
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+
+# Lifetime (seconds) of admin-issued password-reset links -- see
+# apps.users.services.PasswordResetLinkService. Default: 24 hours.
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60 * 24)))
 
 
 # Internationalization

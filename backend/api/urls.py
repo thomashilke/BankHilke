@@ -16,7 +16,7 @@ from rest_framework_simplejwt.views import (
 from apps.accounts.views import AccountViewSet
 from apps.allowances.views import AllowanceRuleViewSet, InterestRuleViewSet
 from apps.transactions.views import TransactionViewSet
-from apps.users.views import GoogleLoginView, GuardianshipViewSet, UserViewSet
+from apps.users.views import GoogleLoginView, GuardianshipViewSet, PasswordResetView, UserViewSet
 
 router = DefaultRouter()
 
@@ -34,4 +34,5 @@ urlpatterns = [
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/auth/verify/", TokenVerifyView.as_view(), name="token_verify"),
     path("api/auth/google/", GoogleLoginView.as_view(), name="google_login"),
+    path("api/auth/password-reset/<str:uid>/<str:token>/", PasswordResetView.as_view(), name="password_reset"),
 ]

@@ -81,6 +81,18 @@ const fr: Translation = {
     footnote:
       "Les comptes parent et enfant partagent cette page de connexion \u2014 l'acc\u00e8s d\u00e9pend du r\u00f4le.",
   },
+  resetPassword: {
+    heading: "Choisissez un nouveau mot de passe",
+    checking: "V\u00e9rification du lien\u2026",
+    forUser: "D\u00e9finissez un nouveau mot de passe pour {{name}}.",
+    invalidLink:
+      "Ce lien de r\u00e9initialisation est invalide ou a expir\u00e9. Demandez-en un nouveau \u00e0 un administrateur.",
+    submit: "Enregistrer le mot de passe",
+    submitting: "Enregistrement\u2026",
+    success: "Votre mot de passe a \u00e9t\u00e9 modifi\u00e9. Vous pouvez maintenant vous connecter.",
+    error: "Impossible de r\u00e9initialiser votre mot de passe. Veuillez r\u00e9essayer.",
+    goToLogin: "Aller \u00e0 la connexion",
+  },
   child: {
     welcome: "Bon retour, {{name}}",
     loadingAccount: "Chargement de votre compte",
@@ -245,6 +257,20 @@ const fr: Translation = {
     deleteChildConfirm:
       "Supprimer d\u00e9finitivement le compte de {{name}}\u00a0? Cette action est irr\u00e9versible et tout son historique de transactions sera supprim\u00e9.",
     deleteError: "Impossible de supprimer ce compte. Veuillez r\u00e9essayer.",
+    lastActiveCol: "Derni\u00e8re activit\u00e9",
+    never: "Jamais",
+    lastSignIn: "Derni\u00e8re connexion\u00a0: {{date}}",
+    neverSignedIn: "Jamais connect\u00e9",
+    resetLinkButton: "Lien de r\u00e9initialisation",
+    generatingLink: "G\u00e9n\u00e9ration\u2026",
+    resetLinkError: "Impossible de g\u00e9n\u00e9rer un lien de r\u00e9initialisation. Veuillez r\u00e9essayer.",
+    resetLinkTitle: "Lien de r\u00e9initialisation pour {{name}}",
+    resetLinkExpires:
+      "Expire le {{date}}. Toute personne disposant de ce lien peut d\u00e9finir un nouveau mot de passe pour ce compte\u00a0: ne le partagez qu'avec {{name}}.",
+    copy: "Copier",
+    copied: "Copi\u00e9",
+    copyFailed: "Copie automatique impossible. S\u00e9lectionnez le lien et copiez-le manuellement.",
+    close: "Fermer",
   },
   settings: {
     backLink: "\u2190 Retour au tableau de bord",

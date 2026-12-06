@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -5,6 +6,9 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
@@ -996,3 +1000,159 @@ class AccountDeletionTests(APITestCase):
         resp = self.client.delete(reverse("users-detail", args=[parent.id]))
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertTrue(User.objects.filter(id=parent.id).exists())
+
+
+class ActivityTrackingTests(APITestCase):
+    """last_login moves on sign-in (password or Google); last_activity on
+    authenticated requests, throttled by ActivityTrackingJWTAuthentication."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="act", password="correct-horse-1", role=User.PARENT)
+
+    def _auth(self, user):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(user)}")
+
+    def test_password_login_sets_last_login(self):
+        self.assertIsNone(self.user.last_login)
+        resp = self.client.post(reverse("token_obtain_pair"), {"username": "act", "password": "correct-horse-1"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.last_login)
+
+    @override_settings(GOOGLE_OAUTH_CLIENT_ID="test-client-id.apps.googleusercontent.com")
+    @patch("apps.users.services.google_id_token.verify_oauth2_token")
+    def test_google_login_sets_last_login(self, verify):
+        verify.return_value = {"sub": "sub-act", "email": "act@example.com", "email_verified": True}
+        resp = self.client.post(reverse("google_login"), {"credential": "tok"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertIsNotNone(User.objects.get(google_sub="sub-act").last_login)
+
+    def test_authenticated_request_sets_last_activity_not_last_login(self):
+        self._auth(self.user)
+        resp = self.client.get(reverse("users-detail", args=[self.user.id]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.last_activity)
+        self.assertIsNone(self.user.last_login)
+
+    def test_activity_write_is_throttled(self):
+        self._auth(self.user)
+        self.client.get(reverse("users-detail", args=[self.user.id]))
+        self.user.refresh_from_db()
+        first = self.user.last_activity
+        self.client.get(reverse("users-detail", args=[self.user.id]))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_activity, first)
+
+    def test_stale_activity_is_refreshed(self):
+        stale = timezone.now() - timedelta(minutes=10)
+        User.objects.filter(pk=self.user.pk).update(last_activity=stale)
+        self._auth(self.user)
+        self.client.get(reverse("users-detail", args=[self.user.id]))
+        self.user.refresh_from_db()
+        self.assertGreater(self.user.last_activity, stale)
+
+    def test_directory_exposes_timestamps(self):
+        admin = User.objects.create_user(username="adm", password="pw-123456", role=User.PARENT, is_staff=True)
+        self._auth(admin)
+        resp = self.client.get(reverse("users-all"))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        for row in resp.data:
+            self.assertIn("last_login", row)
+            self.assertIn("last_activity", row)
+
+
+class PasswordResetLinkTests(APITestCase):
+    """Admin-issued reset links (UserViewSet.reset_link) and the public
+    PasswordResetView they point at."""
+
+    INVALID = "This password reset link is invalid or has expired."
+
+    def setUp(self):
+        self.admin = User.objects.create_user(username="admin", password="admin-pass-1", role=User.PARENT, is_staff=True)
+        self.parent = User.objects.create_user(username="dad", password="dad-pass-1", role=User.PARENT)
+        self.child = User.objects.create_user(username="kid", password="kid-pass-1", role=User.CHILD)
+
+    def _issue(self, target):
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post(reverse("users-reset-link", args=[target.id]))
+        self.client.force_authenticate(None)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        return resp.data["uid"], resp.data["token"]
+
+    def test_admin_issues_link_for_unrelated_account(self):
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post(reverse("users-reset-link", args=[self.child.id]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertIn("uid", resp.data)
+        self.assertIn("token", resp.data)
+        lifetime = resp.data["expires_at"] - timezone.now()
+        self.assertLess(abs(lifetime - timedelta(hours=24)), timedelta(minutes=1))
+
+    def test_non_admin_cannot_issue(self):
+        self.client.force_authenticate(self.parent)
+        resp = self.client.post(reverse("users-reset-link", args=[self.child.id]))
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.child)
+        resp = self.client.post(reverse("users-reset-link", args=[self.child.id]))
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(None)
+        resp = self.client.post(reverse("users-reset-link", args=[self.child.id]))
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_link_resets_password_once(self):
+        uid, token = self._issue(self.child)
+        url = reverse("password_reset", args=[uid, token])
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.assertEqual(resp.data, {"username": "kid"})
+
+        resp = self.client.post(url, {"new_password": "brand-new-pass"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.child.refresh_from_db()
+        self.assertTrue(self.child.check_password("brand-new-pass"))
+        resp = self.client.post(reverse("token_obtain_pair"), {"username": "kid", "password": "brand-new-pass"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_400_BAD_REQUEST)
+        resp = self.client.post(url, {"new_password": "another-pass-1"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_expired_link_rejected(self):
+        uid, token = self._issue(self.child)
+        with override_settings(PASSWORD_RESET_TIMEOUT=-1):
+            resp = self.client.get(reverse("password_reset", args=[uid, token]))
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_malformed_links_rejected(self):
+        uid, token = self._issue(self.child)
+        for bad_uid, bad_token in [
+            (uid, token + "x"),
+            ("!!!", token),
+            (urlsafe_base64_encode(force_bytes(999999)), token),
+        ]:
+            resp = self.client.get(reverse("password_reset", args=[bad_uid, bad_token]))
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, (bad_uid, bad_token))
+            self.assertEqual(resp.data["detail"], self.INVALID)
+
+    def test_short_password_rejected(self):
+        uid, token = self._issue(self.child)
+        resp = self.client.post(reverse("password_reset", args=[uid, token]), {"new_password": "short77"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.child.refresh_from_db()
+        self.assertTrue(self.child.check_password("kid-pass-1"))
+
+    def test_stale_jwt_does_not_break_public_page(self):
+        uid, token = self._issue(self.child)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer garbage")
+        resp = self.client.get(reverse("password_reset", args=[uid, token]))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+    def test_google_only_account_gets_usable_password(self):
+        self.child.set_unusable_password()
+        self.child.save()
+        uid, token = self._issue(self.child)
+        resp = self.client.post(reverse("password_reset", args=[uid, token]), {"new_password": "brand-new-pass"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        self.child.refresh_from_db()
+        self.assertTrue(self.child.has_usable_password())

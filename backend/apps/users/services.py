@@ -1,8 +1,13 @@
 import re
+from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
 from django.db import IntegrityError
 from django.db import transaction as db_transaction
+from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
@@ -141,6 +146,39 @@ class GoogleAuthService:
             username = f"{base}{suffix}"[:150]
             suffix += 1
         return username
+
+
+class InvalidResetLinkError(Exception):
+    """Raised when a password-reset link's uid/token don't resolve to a
+    user with a still-valid token (malformed, expired, or already used)."""
+
+
+class PasswordResetLinkService:
+    """Admin-issued, copy-pasteable password-reset links, built on Django's
+    stateless default_token_generator (no DB table). A link stops working
+    after settings.PASSWORD_RESET_TIMEOUT, once it has been used (the
+    token hashes the password), or once the user signs in again (it also
+    hashes last_login)."""
+
+    INVALID_MESSAGE = "This password reset link is invalid or has expired."
+
+    @staticmethod
+    def issue(user):
+        return {
+            "uid": urlsafe_base64_encode(force_bytes(user.pk)),
+            "token": default_token_generator.make_token(user),
+            "expires_at": timezone.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT),
+        }
+
+    @staticmethod
+    def resolve(uid, token):
+        try:
+            user = User.objects.get(pk=urlsafe_base64_decode(uid).decode())
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            raise InvalidResetLinkError(PasswordResetLinkService.INVALID_MESSAGE) from None
+        if not default_token_generator.check_token(user, token):
+            raise InvalidResetLinkError(PasswordResetLinkService.INVALID_MESSAGE)
+        return user
 
 
 class AccountDeletionService:

@@ -31,8 +31,10 @@ class UserSerializer(serializers.ModelSerializer):
             "language",
             "has_usable_password",
             "google_linked",
+            "last_login",
+            "last_activity",
         ]
-        read_only_fields = ["id", "is_staff"]
+        read_only_fields = ["id", "is_staff", "last_login", "last_activity"]
 
     def get_has_usable_password(self, obj):
         """False for accounts created solely via Google sign-in (see
@@ -124,7 +126,9 @@ class ResetPasswordSerializer(serializers.Serializer):
     current password required (the parent isn't the account owner; see
     ChangePasswordSerializer for the self-service version that is).
     `save()` sets the password on `context["user"]` (the target child,
-    already permission-checked by CanResetChildPassword)."""
+    already permission-checked by CanResetChildPassword). Also backs
+    PasswordResetView, where `context["user"]` is the account an
+    admin-issued reset link resolved to."""
 
     new_password = serializers.CharField(write_only=True, min_length=8)
 

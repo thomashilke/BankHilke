@@ -23,9 +23,14 @@ role-gated parent/child dashboards consuming this API; see
   exported as `celery_app` from `backend/api/__init__.py` (`celery -A api ...`).
 - Four Django apps under `backend/apps/`:
   - **`users`** — `User(AbstractUser)` with `role` (`User.PARENT`/`User.CHILD`),
-    a `pin` field (reserved, not used by the API yet), and `google_sub`
+    a `pin` field (reserved, not used by the API yet), `google_sub`
     (nullable, unique -- set once an account signs in via "Sign in with
-    Google"). `services.GoogleAuthService` verifies a Google Identity
+    Google"), and `last_activity` (stamped by
+    `authentication.ActivityTrackingJWTAuthentication`, the default DRF
+    auth class, at most every 5 minutes per user; it never touches
+    `last_login`, which moves only on an actual sign-in via
+    `SIMPLE_JWT["UPDATE_LAST_LOGIN"]` / `GoogleLoginView`, because Django's
+    reset tokens hash `last_login`). `services.GoogleAuthService` verifies a Google Identity
     Services credential and resolves it to a User, creating a new parent
     account on first sign-in (this doubles as account creation: there's no
     separate signup step) or linking it to an existing account by
@@ -48,6 +53,10 @@ role-gated parent/child dashboards consuming this API; see
     model's `on_delete=models.CASCADE`, and when the deleted user is a
     parent, any child left with no remaining guardian is deleted too, in
     the same atomic transaction.
+    `services.PasswordResetLinkService` issues admin-generated,
+    copy-pasteable password-reset links on Django's stateless
+    `default_token_generator`: valid for `PASSWORD_RESET_TIMEOUT` seconds
+    (env, default 24 h), dead once used or once the user signs in again.
   - **`accounts`** — `Account` (`OneToOneField` to `User`), auto-created for
     every new `User` via a `post_save` signal (`apps/accounts/signals.py`).
     `Account.balance` is a `@property` computed on read: sum of `credit`
@@ -235,6 +244,13 @@ has no config driving it).
   co-guardian) sets a new password for a child they guard, no current
   password required (see `CanResetChildPassword`); 403 on a parent's own
   id or for a child caller, 404 for an unguarded child.
+- `POST /users/{id}/reset-link/` — admin parents (`is_staff`) only, any
+  account (own included): returns `{uid, token, expires_at}`; the frontend
+  builds `/reset-password/<uid>/<token>` from its own origin.
+- `GET/POST /auth/password-reset/{uid}/{token}/` — public
+  (`authentication_classes = []`, so a stale JWT can't 401 it): GET returns
+  the `username` the link resets, POST `{new_password}` sets it; 400 for an
+  invalid, expired, or already-used link.
 - `DELETE /users/{id}/` — the only account-destroying operation the API
   exposes (see `CanDeleteAccount`): a parent may delete their own account,
   or a child's account they created; an admin parent (`is_staff`) may
@@ -274,7 +290,7 @@ has no config driving it).
 ## Testing & QA
 
 Django's built-in test runner (`python manage.py test`) — no pytest, no CI
-configured. 135 tests across the four apps:
+configured. 149 tests across the four apps:
 
 - `apps/transactions/tests.py` — `LedgerService` double-entry correctness
   (offsetting debit/credit, balance = allowances + interest + deposits −
@@ -304,7 +320,12 @@ configured. 135 tests across the four apps:
   delete any account without widening retrieve; a child can never
   delete any account; a non-creating guardian can only unlink themselves),
   and the cascade onto a sole-guardian child while a co-guardian's own
-  link/data survives.
+  link/data survives; sign-in/activity timestamps (`last_login` on
+  password and Google sign-in, throttled `last_activity` on JWT requests
+  that never moves `last_login`), and admin reset links (admin-only
+  issuance, single use, expiry, malformed links, short passwords, stale
+  JWT ignored on the public endpoint, Google-only accounts gaining a
+  usable password).
 - `apps/accounts/tests.py` — visibility scoping (child sees only self, parent
   sees self + guarded children, unrelated parent sees neither), balance,
   history (excludes reversed transactions), and reconciliation correctness.

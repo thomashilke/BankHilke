@@ -7,6 +7,7 @@ import { useAuth } from "../../auth/useAuth";
 import type { User } from "../../types/api";
 import { NavBar } from "../../components/NavBar";
 import { AdminUserList } from "../../components/parent/AdminUserList";
+import { ResetLinkPanel } from "../../components/parent/ResetLinkPanel";
 import { ErrorAlert, Spinner } from "../../components/ui";
 
 /** Administrative directory of every account on the platform. A distinct
@@ -21,6 +22,13 @@ export function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [issuingId, setIssuingId] = useState<number | null>(null);
+  const [resetLink, setResetLink] = useState<{
+    userId: number;
+    username: string;
+    url: string;
+    expiresAt: string;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +62,7 @@ export function AdminUsersPage() {
       return;
     }
     setUsers((prev) => prev.filter((u) => u.id !== target.id));
+    setResetLink((prev) => (prev?.userId === target.id ? null : prev));
     try {
       // Deleting a parent may also delete orphaned children server-side.
       setUsers(await usersApi.listAll());
@@ -61,6 +70,25 @@ export function AdminUsersPage() {
       setError(apiErrorMessage(err, t("adminUsers.loadError")));
     }
     setDeletingId(null);
+  }
+
+  async function handleIssueResetLink(target: User) {
+    if (issuingId !== null || deletingId !== null) return;
+    setIssuingId(target.id);
+    setError(null);
+    try {
+      const link = await usersApi.issueResetLink(target.id);
+      setResetLink({
+        userId: target.id,
+        username: target.username,
+        url: `${window.location.origin}/reset-password/${link.uid}/${link.token}`,
+        expiresAt: link.expires_at,
+      });
+    } catch (err) {
+      setError(apiErrorMessage(err, t("adminUsers.resetLinkError")));
+    } finally {
+      setIssuingId(null);
+    }
   }
 
   return (
@@ -82,6 +110,15 @@ export function AdminUsersPage() {
           </div>
         )}
 
+        {resetLink && (
+          <ResetLinkPanel
+            username={resetLink.username}
+            url={resetLink.url}
+            expiresAt={resetLink.expiresAt}
+            onClose={() => setResetLink(null)}
+          />
+        )}
+
         {loading ? (
           <Spinner label={t("adminUsers.loading")} />
         ) : (
@@ -89,7 +126,9 @@ export function AdminUsersPage() {
             users={users}
             currentUserId={user?.id ?? null}
             deletingId={deletingId}
+            issuingId={issuingId}
             onDelete={handleDelete}
+            onIssueResetLink={handleIssueResetLink}
           />
         )}
       </main>

@@ -81,6 +81,17 @@ const en = {
     googleError: "Could not sign in with Google. Please try again.",
     footnote: "Parent and child accounts share this sign-in page \u2014 access is scoped by role.",
   },
+  resetPassword: {
+    heading: "Choose a new password",
+    checking: "Checking link\u2026",
+    forUser: "Set a new password for {{name}}.",
+    invalidLink: "This password reset link is invalid or has expired. Ask an administrator for a new one.",
+    submit: "Set password",
+    submitting: "Saving\u2026",
+    success: "Your password has been changed. You can now sign in.",
+    error: "Could not reset your password. Please try again.",
+    goToLogin: "Go to sign in",
+  },
   child: {
     welcome: "Welcome back, {{name}}",
     loadingAccount: "Loading your account",
@@ -245,6 +256,20 @@ const en = {
     deleteChildConfirm:
       "Permanently delete {{name}}'s account? This cannot be undone, and their entire transaction history will be deleted too.",
     deleteError: "Could not delete this account. Please try again.",
+    lastActiveCol: "Last active",
+    never: "Never",
+    lastSignIn: "Last sign-in: {{date}}",
+    neverSignedIn: "Never signed in",
+    resetLinkButton: "Reset link",
+    generatingLink: "Generating\u2026",
+    resetLinkError: "Could not generate a reset link. Please try again.",
+    resetLinkTitle: "Password reset link for {{name}}",
+    resetLinkExpires:
+      "Expires {{date}}. Anyone with this link can set a new password for this account, so share it only with {{name}}.",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Could not copy automatically. Select the link and copy it manually.",
+    close: "Close",
   },
   settings: {
     backLink: "\u2190 Back to dashboard",

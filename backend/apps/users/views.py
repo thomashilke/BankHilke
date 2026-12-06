@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.auth.models import update_last_login
 from django.db.models import Q
 from rest_framework import permissions, status
 from rest_framework.decorators import action
@@ -11,7 +12,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from api.permissions import IsAdminParent, IsParent
 from apps.users.models import Guardianship, User
 from apps.users.serializers import ChangePasswordSerializer, GuardianshipSerializer, ResetPasswordSerializer, UserSerializer
-from apps.users.services import AccountDeletionService, GoogleAuthService, GoogleLinkError, InvalidGoogleTokenError
+from apps.users.services import (
+    AccountDeletionService,
+    GoogleAuthService,
+    GoogleLinkError,
+    InvalidGoogleTokenError,
+    InvalidResetLinkError,
+    PasswordResetLinkService,
+)
 
 
 class IsSelfOrGuardianParent(permissions.BasePermission):
@@ -79,7 +87,7 @@ class UserViewSet(ModelViewSet):
             return [permissions.IsAuthenticated(), IsSelfOrGuardianParent()]
         if self.action == "reset_password":
             return [permissions.IsAuthenticated(), CanResetChildPassword()]
-        if self.action == "all":
+        if self.action in ("all", "reset_link"):
             return [permissions.IsAuthenticated(), IsAdminParent()]
         return [permissions.IsAuthenticated()]
 
@@ -92,9 +100,10 @@ class UserViewSet(ModelViewSet):
             # children, administrative rights or not -- the full
             # cross-guardianship directory lives only behind `all` below,
             # kept separate so it can't leak into the guardianship view.
-            if self.action == "destroy" and user.is_staff:
-                # Admin deletion from the user directory reaches every account;
-                # scoped to destroy so list/retrieve stay guardian-scoped.
+            if self.action in ("destroy", "reset_link") and user.is_staff:
+                # Admin deletion and reset links from the user directory reach
+                # every account; scoped to these actions so list/retrieve stay
+                # guardian-scoped.
                 return User.objects.all()
             child_ids = Guardianship.objects.filter(parent=user).values_list("child_id", flat=True)
             return User.objects.filter(Q(id=user.id) | Q(id__in=child_ids))
@@ -149,6 +158,13 @@ class UserViewSet(ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"detail": "password reset"})
+
+    @action(detail=True, methods=["post"], url_path="reset-link")
+    def reset_link(self, request, pk=None):
+        """Admin-only: issue a copy-pasteable password-reset link for any
+        account (see PasswordResetLinkService). Returns {uid, token,
+        expires_at}; the frontend builds the URL from its own origin."""
+        return Response(PasswordResetLinkService.issue(self.get_object()))
 
     def perform_create(self, serializer):
         role = serializer.validated_data.get("role")
@@ -242,5 +258,32 @@ class GoogleLoginView(APIView):
             user = GoogleAuthService.authenticate(credential)
         except InvalidGoogleTokenError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        update_last_login(None, user)
         refresh = RefreshToken.for_user(user)
         return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
+
+
+class PasswordResetView(APIView):
+    """Public target of an admin-issued reset link: GET checks the link
+    (returns the username it resets), POST sets the new password."""
+
+    permission_classes = [permissions.AllowAny]
+    # A stale JWT in the visitor's browser must not 401 this public flow.
+    authentication_classes = []
+
+    def get(self, request, uid, token):
+        try:
+            user = PasswordResetLinkService.resolve(uid, token)
+        except InvalidResetLinkError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"username": user.username})
+
+    def post(self, request, uid, token):
+        try:
+            user = PasswordResetLinkService.resolve(uid, token)
+        except InvalidResetLinkError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = ResetPasswordSerializer(data=request.data, context={"user": user})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"detail": "password reset"})

@@ -19,6 +19,14 @@ export interface User {
   language: Language;
   has_usable_password: boolean;
   google_linked: boolean;
+  last_login: string | null;
+  last_activity: string | null;
+}
+
+export interface PasswordResetLink {
+  uid: string;
+  token: string;
+  expires_at: string;
 }
 
 export interface Guardianship {

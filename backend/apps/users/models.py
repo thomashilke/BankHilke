@@ -43,6 +43,14 @@ class User(AbstractUser):
                    "apps.users.services.GoogleAuthService).",
     )
 
+    last_activity = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Last authenticated API request (written at most every "
+                   "5 minutes, see apps.users.authentication). Distinct from "
+                   "last_login, which only moves on an actual sign-in.",
+    )
+
 
 class Guardianship(models.Model):
     """Links a parent to a child they are financially responsible for.
