@@ -105,6 +105,11 @@ const de: Translation = {
     loadError: "Das Konto dieses Kindes konnte nicht geladen werden.",
     noAccount: "Kein Konto f\u00fcr dieses Kind gefunden.",
     linkGuardianButton: "+ Erziehungsberechtigten verkn\u00fcpfen",
+    resetPasswordButton: "Passwort zur\u00fccksetzen",
+    resetPasswordTitle: "Passwort zur\u00fccksetzen",
+    resetPasswordSubtitle: "Legen Sie ein neues Passwort f\u00fcr {{name}} fest. Das alte wird nicht ben\u00f6tigt.",
+    resetPasswordSuccess: "Passwort zur\u00fcckgesetzt.",
+    resetPasswordError: "Das Passwort dieses Kindes konnte nicht zur\u00fcckgesetzt werden. Bitte versuchen Sie es erneut.",
     currencyUpdateError: "Die Kontow\u00e4hrung dieses Kindes konnte nicht aktualisiert werden.",
   },
   childCard: {

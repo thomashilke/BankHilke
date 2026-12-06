@@ -369,6 +369,89 @@ class ChangePasswordTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
 
 
+class ResetChildPasswordTests(APITestCase):
+    """`POST /users/{child_id}/reset-password/` -- a guardian resetting a
+    guarded child's password without knowing the current one (contrast
+    with ChangePasswordTests' self-service, current-password-gated
+    change). Any guardian may do this, not just the child's creator."""
+
+    def test_creator_guardian_can_reset_childs_password(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        self.client.force_authenticate(user=parent)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        child.refresh_from_db()
+        self.assertTrue(child.check_password("new-password-2"))
+
+    def test_non_creator_guardian_can_also_reset_childs_password(self):
+        creator = User.objects.create_user(username="creator", password="pw12345678", role=User.PARENT)
+        co_guardian = User.objects.create_user(username="co-guardian", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=creator, child=child, is_creator=True)
+        Guardianship.objects.create(parent=co_guardian, child=child)
+        self.client.force_authenticate(user=co_guardian)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+        child.refresh_from_db()
+        self.assertTrue(child.check_password("new-password-2"))
+
+    def test_reset_password_does_not_require_current_password(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        self.client.force_authenticate(user=parent)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.data)
+
+    def test_too_short_new_password_is_rejected(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        self.client.force_authenticate(user=parent)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "short"})
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        child.refresh_from_db()
+        self.assertTrue(child.check_password("pw12345678"))
+
+    def test_unrelated_parent_cannot_reset_childs_password(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        stranger = User.objects.create_user(username="stranger", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        self.client.force_authenticate(user=stranger)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+        child.refresh_from_db()
+        self.assertTrue(child.check_password("pw12345678"))
+
+    def test_parent_cannot_reset_their_own_password_through_this_endpoint(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        self.client.force_authenticate(user=parent)
+        resp = self.client.post(reverse("users-reset-password", args=[parent.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        parent.refresh_from_db()
+        self.assertTrue(parent.check_password("pw12345678"))
+
+    def test_child_cannot_reset_their_own_password_through_this_endpoint(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        self.client.force_authenticate(user=child)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        child.refresh_from_db()
+        self.assertTrue(child.check_password("pw12345678"))
+
+    def test_anonymous_cannot_reset_a_childs_password(self):
+        parent = User.objects.create_user(username="parent", password="pw12345678", role=User.PARENT)
+        child = User.objects.create_user(username="kid", password="pw12345678", role=User.CHILD)
+        Guardianship.objects.create(parent=parent, child=child, is_creator=True)
+        resp = self.client.post(reverse("users-reset-password", args=[child.id]), {"new_password": "new-password-2"})
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
 class AdminAllUsersEndpointTests(APITestCase):
     """`GET /users/all/` is a dedicated administrative endpoint: only a
     parent with `is_staff` can reach it, and it returns every account on the

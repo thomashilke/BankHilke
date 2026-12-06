@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.permissions import IsAdminParent, IsParent
 from apps.users.models import Guardianship, User
-from apps.users.serializers import ChangePasswordSerializer, GuardianshipSerializer, UserSerializer
+from apps.users.serializers import ChangePasswordSerializer, GuardianshipSerializer, ResetPasswordSerializer, UserSerializer
 from apps.users.services import AccountDeletionService, GoogleAuthService, InvalidGoogleTokenError
 
 
@@ -45,6 +45,21 @@ class CanDeleteAccount(permissions.BasePermission):
         return Guardianship.objects.filter(parent=user, child=obj, is_creator=True).exists()
 
 
+class CanResetChildPassword(permissions.BasePermission):
+    """Any guardian (creator or co-guardian -- unlike CanDeleteAccount,
+    this isn't creator-restricted) may reset the password of a child
+    they're a guardian of. Never usable on another parent's account or
+    on the caller's own account (that's ChangePasswordSerializer's job)."""
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        return (
+            user.role == User.PARENT
+            and obj.role == User.CHILD
+            and Guardianship.objects.filter(parent=user, child=obj).exists()
+        )
+
+
 class UserViewSet(ModelViewSet):
 
     serializer_class = UserSerializer
@@ -59,6 +74,8 @@ class UserViewSet(ModelViewSet):
             return [permissions.IsAuthenticated(), CanDeleteAccount()]
         if self.action in ("retrieve", "update", "partial_update"):
             return [permissions.IsAuthenticated(), IsSelfOrGuardianParent()]
+        if self.action == "reset_password":
+            return [permissions.IsAuthenticated(), CanResetChildPassword()]
         if self.action == "all":
             return [permissions.IsAuthenticated(), IsAdminParent()]
         return [permissions.IsAuthenticated()]
@@ -92,6 +109,17 @@ class UserViewSet(ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"detail": "password updated"})
+
+    @action(detail=True, methods=["post"], url_path="reset-password")
+    def reset_password(self, request, pk=None):
+        """Lets a guardian set a new password for a child they guard --
+        distinct from change_password (self-service, requires the caller's
+        current password): see CanResetChildPassword."""
+        child = self.get_object()
+        serializer = ResetPasswordSerializer(data=request.data, context={"user": child})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"detail": "password reset"})
 
     def perform_create(self, serializer):
         role = serializer.validated_data.get("role")

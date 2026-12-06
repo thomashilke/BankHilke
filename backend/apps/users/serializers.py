@@ -110,3 +110,19 @@ class ChangePasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
         return user
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    """Guardian-initiated password reset for a child they guard -- no
+    current password required (the parent isn't the account owner; see
+    ChangePasswordSerializer for the self-service version that is).
+    `save()` sets the password on `context["user"]` (the target child,
+    already permission-checked by CanResetChildPassword)."""
+
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def save(self):
+        user = self.context["user"]
+        user.set_password(self.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        return user

@@ -22,7 +22,8 @@ import { AllowanceRuleEditor } from "../../components/parent/AllowanceRuleEditor
 import { InterestRuleEditor } from "../../components/parent/InterestRuleEditor";
 import { ReconciliationPanel } from "../../components/parent/ReconciliationPanel";
 import { LinkGuardianForm } from "../../components/parent/LinkGuardianForm";
-import { ErrorAlert, PrimaryButton, Spinner } from "../../components/ui";
+import { ResetChildPasswordForm } from "../../components/parent/ResetChildPasswordForm";
+import { ErrorAlert, PrimaryButton, SecondaryButton, Spinner } from "../../components/ui";
 
 interface ChildState {
   child: User;
@@ -52,6 +53,7 @@ export function ChildDetail() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showLinkGuardian, setShowLinkGuardian] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [currencySaving, setCurrencySaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -144,12 +146,25 @@ export function ChildDetail() {
                 </h1>
                 <p className="text-sm text-ink-500">@{state.child.username}</p>
               </div>
-              {!showLinkGuardian && (
-                <PrimaryButton className="w-full sm:w-auto" onClick={() => setShowLinkGuardian(true)}>
-                  {t("childDetail.linkGuardianButton")}
-                </PrimaryButton>
+              {!showLinkGuardian && !showResetPassword && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <SecondaryButton onClick={() => setShowResetPassword(true)}>
+                    {t("childDetail.resetPasswordButton")}
+                  </SecondaryButton>
+                  <PrimaryButton className="w-full sm:w-auto" onClick={() => setShowLinkGuardian(true)}>
+                    {t("childDetail.linkGuardianButton")}
+                  </PrimaryButton>
+                </div>
               )}
             </div>
+
+            {showResetPassword && (
+              <ResetChildPasswordForm
+                childId={childId}
+                childUsername={state.child.username}
+                onDone={() => setShowResetPassword(false)}
+              />
+            )}
 
             {showLinkGuardian && (
               <LinkGuardianForm

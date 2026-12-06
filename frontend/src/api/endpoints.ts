@@ -39,6 +39,8 @@ export const usersApi = {
     api.patch<User>(`/users/${userId}/`, payload).then((r) => r.data),
   changePassword: (payload: { current_password: string; new_password: string }) =>
     api.post<{ detail: string }>("/users/change-password/", payload).then((r) => r.data),
+  resetChildPassword: (childId: number, payload: { new_password: string }) =>
+    api.post<{ detail: string }>(`/users/${childId}/reset-password/`, payload).then((r) => r.data),
   deleteAccount: (userId: number) => api.delete<void>(`/users/${userId}/`).then(() => undefined),
 };
 

@@ -105,6 +105,11 @@ const en = {
     loadError: "Could not load this child's account.",
     noAccount: "No account found for this child.",
     linkGuardianButton: "+ Link guardian",
+    resetPasswordButton: "Reset password",
+    resetPasswordTitle: "Reset password",
+    resetPasswordSubtitle: "Set a new password for {{name}}. They won't need to know the old one.",
+    resetPasswordSuccess: "Password reset.",
+    resetPasswordError: "Could not reset this child's password. Please try again.",
     currencyUpdateError: "Could not update this child's account currency.",
   },
   childCard: {

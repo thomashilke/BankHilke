@@ -223,6 +223,10 @@ has no config driving it).
   requires an authenticated parent, who becomes the child's first guardian.
 - `GET/PATCH /users/{id}/` — self, or (for a parent) a child they guard;
   includes read-only `has_usable_password` (false for Google-only accounts).
+- `POST /users/{id}/reset-password/` — any guardian (creator or
+  co-guardian) sets a new password for a child they guard, no current
+  password required (see `CanResetChildPassword`); 403 on a parent's own
+  id or for a child caller, 404 for an unguarded child.
 - `DELETE /users/{id}/` — the only account-destroying operation the API
   exposes (see `CanDeleteAccount`): a parent may delete their own account,
   or a child's account they created; a child can never delete any account.
@@ -260,7 +264,7 @@ has no config driving it).
 ## Testing & QA
 
 Django's built-in test runner (`python manage.py test`) — no pytest, no CI
-configured. 111 tests across the four apps:
+configured. 119 tests across the four apps:
 
 - `apps/transactions/tests.py` — `LedgerService` double-entry correctness
   (offsetting debit/credit, balance = allowances + interest + deposits −
@@ -277,7 +281,9 @@ configured. 111 tests across the four apps:
 - `apps/users/tests.py` — self-registration (parent, open) vs. gated child
   creation (parent-only, auto-guardianship), password hashing/login,
   self-service password change (rejected for Google-only accounts, which
-  have no password to change), Google sign-in (new-account creation, repeat
+  have no password to change), guardian-initiated child password reset
+  (any guardian, no current password; never on a parent's own account or
+  by a child), Google sign-in (new-account creation, repeat
   sign-in reuses the account, verified-email linking to an existing
   account, unique username generation), guardianship linking, and
   account-deletion permission boundaries (a parent may delete their own

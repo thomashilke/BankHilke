@@ -105,6 +105,11 @@ const fr: Translation = {
     loadError: "Impossible de charger le compte de cet enfant.",
     noAccount: "Aucun compte trouv\u00e9 pour cet enfant.",
     linkGuardianButton: "+ Lier un tuteur",
+    resetPasswordButton: "R\u00e9initialiser le mot de passe",
+    resetPasswordTitle: "R\u00e9initialiser le mot de passe",
+    resetPasswordSubtitle: "D\u00e9finissez un nouveau mot de passe pour {{name}}. L'ancien ne sera pas n\u00e9cessaire.",
+    resetPasswordSuccess: "Mot de passe r\u00e9initialis\u00e9.",
+    resetPasswordError: "Impossible de r\u00e9initialiser le mot de passe de cet enfant. Veuillez r\u00e9essayer.",
     currencyUpdateError: "Impossible de mettre \u00e0 jour la devise du compte de cet enfant.",
   },
   childCard: {
